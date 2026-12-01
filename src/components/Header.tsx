@@ -95,7 +95,7 @@ export default function Header({ feedOk }: { feedOk: boolean }) {
                   await w.fund().finally(() => setBusy(false));
                 }}
                 className="flex items-center gap-1 rounded border border-line-2 px-1.5 py-0.5 text-muted hover:border-emerald/50 hover:text-emerald disabled:opacity-50"
-                title="pm-AMM faucet: 1,000 mUSDC (+SOL when available)"
+                title="Fund: 1,000 mUSDC (pm-AMM faucet) + 0.015 devnet SOL (AEGIS drip)"
               >
                 <Droplets className="h-3 w-3" /> Faucet
               </button>

@@ -31,7 +31,7 @@ cost is a known premium.
 | **Event hedge picker** | Every live devnet pm-AMM market, ranked against your exact position (asset, strike vs. entry/liq, hedge price, liquidity, expiry). Auto-picks the paying side, auto-sizes the hedge to a payout target, and quotes it exactly (2% fee included) |
 | **One-click orchestration** | `Step 1/2: Velocity perp (dUSDT)` then `Step 2/2: pm-AMM hedge (mUSDC)`. Either leg can also run on its own |
 | **Combined book** | Tracked hedged positions with live perp uPnL, hedge mark-to-market, and net PnL if the hedge wins or loses. On-chain Velocity account, YES/NO token holdings read from chain, and a tx feed with Solscan links |
-| **Judge mode** | One-tap burner wallet in `localStorage`, auto-funded with 1,000 mUSDC by the pm-AMM faucet. Wallet Standard (Phantom / Solflare / Backpack) also works |
+| **Judge mode** | One-tap burner wallet in `localStorage`, auto-funded with **1,000 mUSDC** (pm-AMM faucet) **and 0.015 devnet SOL** (`POST /api/drip`) so a real on-chain swap can run immediately — no external faucet step. Wallet Standard (Phantom / Solflare / Backpack) also works |
 
 ### The Liquidation Shield, precisely
 
@@ -77,7 +77,8 @@ browser (Next.js client)                          Next.js API routes (Node)
 ├─ @pm-amm/sdk  → quoteSwap + send.swap ───────► devnet   ├─ /api/velocity/l2 → dlob.velocity.exchange/l2
 ├─ signs Velocity txs built by the server        ├─ /api/velocity/account  → VelocityClient (devnet) user/positions
 └─ payoff engine (pure TS)                       ├─ /api/velocity/build    → unsigned tx + simulation
-                                                  └─ /api/pm/markets        → fetchAllMarkets(443), active only, 20s cache
+                                                  ├─ /api/pm/markets        → fetchAllMarkets(443), active only, 20s cache
+                                                  └─ /api/drip              → 0.015 devnet SOL to a judge wallet
 ```
 
 ## Devnet constants
@@ -89,6 +90,26 @@ browser (Next.js client)                          Next.js API routes (Node)
 | pm-AMM program | `GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y` |
 | pm-AMM collateral | mUSDC `3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ` |
 | pm-AMM faucet | `POST https://pm-amm-devnet.vercel.app/api/faucet` (1,000 mUSDC / wallet / hour) |
+
+## Live Devnet Proof
+
+Eight AEGIS pm-AMM markets were seeded on Solana devnet (collateral **mUSDC**). They expire **Tue Dec 8, 2026 at 10:00 PM WAT** (21:00 UTC), in time for the hackathon cutoff. Source of truth: [`seeded-markets.json`](./seeded-markets.json).
+
+| Market | Implied YES | Create tx | Live market |
+|---|---:|---|---|
+| SOL above $70 | 64.88% | [Solscan](https://solscan.io/tx/5y5YRs6RCkaFMTVLFg4v5nsFgbm5FuJCLVZT5euz3V6Y3azTjTZVwHHtqAz4qNeFUAaFcX1Lj3CTDR8qvUWuP2bf?cluster=devnet) | [pm-AMM](https://pm-amm-devnet.vercel.app/market/193935209931349) |
+| SOL above $66 | 82.61% | [Solscan](https://solscan.io/tx/2ZNQ8twEn8pQzU3ngYpi986DpCGrfktkYsrL7NwxrCr1bJgvFd6t9334gED8DVfHrTRvmY1eo13sSnEtW6h1CTgM?cluster=devnet) | [pm-AMM](https://pm-amm-devnet.vercel.app/market/264963851102712) |
+| SOL above $77 | 30.16% | [Solscan](https://solscan.io/tx/5EC36MjzbCjZbjWSCyvwRpJddjRYBYe5YcwEt2SMeCzv7GdH9NJ9Ncn7vxAr6oRMByhgiBYQ1NuvN7pGgeEqaVcg?cluster=devnet) | [pm-AMM](https://pm-amm-devnet.vercel.app/market/33409528369720) |
+| BTC above $57,000 | 83.96% | [Solscan](https://solscan.io/tx/4tM49Sr5DfoN9GPtGqxDuoKS5LvF4xCM4pAroCvbjZx5oCSbtyUB6wZuwPc2mXzho4HBrta7AxqNvfpqZckKzvgM?cluster=devnet) | [pm-AMM](https://pm-amm-devnet.vercel.app/market/267564868424317) |
+| BTC above $64,500 | 16.93% | [Solscan](https://solscan.io/tx/4j3PiXRP8BgQKY27FuMxbjw9nZm46kFpjK4UZDFhtMjjwKBffd6kiszJLETriHyEwubVwpzY9KQEGfTLHRx1Br6Q?cluster=devnet) | [pm-AMM](https://pm-amm-devnet.vercel.app/market/45294205110306) |
+| ETH above $1,600 | 75.02% | [Solscan](https://solscan.io/tx/3ezpsi2SmiJG6K4UkoK9qVM3qsQQsqLZZ2Jr4wkif7XExU5Scz8MeQRaWEhkY4WojAa87bQrbC3TkkcYc2nNn8pn?cluster=devnet) | [pm-AMM](https://pm-amm-devnet.vercel.app/market/140230372845024) |
+| ETH above $1,800 | 23.63% | [Solscan](https://solscan.io/tx/61aRXBY4imrd93cnnywmby5kFLFKF3yf7C6cxUFBkTEg8xcvGTbmxnXu94J5mxFtik5DMq4kJ5GYhz31zH53HZkq?cluster=devnet) | [pm-AMM](https://pm-amm-devnet.vercel.app/market/145674522844931) |
+| Fed cuts rates at the Dec 2026 FOMC | 50.00% | [Solscan](https://solscan.io/tx/4SoYeDFp9V62m6tXmKD8q3gWEn79FNGGbaBV686uEEHWrY5JWbAavN7gxepfM7wXJHEg1nFTFTrxQP3PXCLxyDaC?cluster=devnet) | [pm-AMM](https://pm-amm-devnet.vercel.app/market/125967975781440) |
+
+Confirmed live pm-AMM test swaps on **SOL above $70**:
+
+- 5 mUSDC → YES — [Solscan](https://solscan.io/tx/b26zdk8JEVcjs7XQzu2Bo173aHD66DC4i87eW85ysnUzs8FtWUhobmguusZrUEV8PKRrtUe98VsGZWJR7ATgYfz?cluster=devnet)
+- 5 mUSDC → NO — [Solscan](https://solscan.io/tx/3TJvSyKvqYJkoV3wVMwQapESCMqDiL7PBhNrS3CBuegaDqaAdjkADnYBLzifQx5dZd6uCpviVzKPG87atewBLsuc?cluster=devnet)
 
 ## Local setup
 
@@ -110,11 +131,17 @@ npm run seed:markets     # creates them from .keys/builder.json (needs ~0.05 dev
 
 ### Devnet SOL
 
-Every on-chain action needs about 0.02 devnet SOL for fees and rent. The public RPC airdrop is closed (HTTP 410), and the pm-AMM
-faucet only drips SOL while its reserve allows. Fund a wallet at <https://faucet.solana.com>. In the app, a connected
-Phantom wallet can top up the burner with one click.
+Every on-chain action needs about 0.01–0.02 devnet SOL for fees and rent. The public RPC airdrop is closed (HTTP 410), and the
+pm-AMM faucet only drips SOL while its reserve allows. **Judge mode does not need an external faucet:** activating or clicking
+Faucet calls `POST /api/drip` alongside the pm-AMM mUSDC faucet and transfers 0.015 SOL from the AEGIS dripper (skipped if the
+wallet already has ≥ 0.01 SOL; 1 drip / wallet / hour, 15 drips per process, dripper must hold ≥ 0.05 SOL). Fallback: fund a
+wallet at <https://faucet.solana.com>, or top up the burner from a connected Phantom wallet.
 
 ## Deploy
 
 Vercel works as-is (Node runtime for API routes). Set `NEXT_PUBLIC_RPC_URL` (and optionally `RPC_URL`) to a dedicated devnet RPC.
 The public endpoint rate-limits hard during judging.
+
+For the zero-friction burner drip on Vercel, also set `DRIP_KEYPAIR_JSON` to the dripper's 64-byte secret-key JSON array
+(devnet only; `.keys/` is gitignored and will not be on the host). Keep a small reserve of devnet SOL on that key
+(~0.05 SOL minimum, 0.015 SOL per judge).

@@ -13,6 +13,7 @@ import {
   importBurner,
   loadOrCreateBurner,
   requestPmFaucet,
+  requestSolDrip,
   resetBurner,
   tryAirdrop,
 } from "@/lib/burner";
@@ -89,16 +90,28 @@ export function AegisWalletProvider({ children }: { children: ReactNode }) {
   const fund = useCallback(async () => {
     if (!publicKey) return;
     setStatus("funding");
-    setMessage("Requesting 1,000 mUSDC (+ devnet SOL) from the pm-AMM faucet…");
+    setMessage("Requesting 1,000 mUSDC and 0.015 devnet SOL…");
     const before = await getBalances(connection, publicKey).catch(() => null);
     const notes: string[] = [];
-    if (!before || before.usdc < 10 || before.sol < MIN_SOL) {
-      const r = await requestPmFaucet(connection, publicKey);
-      if (r.funded) {
-        feed.push({ sig: r.signature, label: `pm-AMM faucet: +${r.usdc} mUSDC${r.sol ? ` +${r.sol} SOL` : ""}`, leg: "faucet", status: "confirmed", wallet: publicKey.toBase58() });
-        notes.push(`+${r.usdc} mUSDC`);
-        if (!r.sol && r.solSkipped) notes.push(`faucet SOL drip skipped (${r.solSkipped})`);
-      } else notes.push(`pm-AMM faucet: ${r.reason}`);
+    const needUsdc = !before || before.usdc < 10;
+    const [pm, drip] = await Promise.all([
+      needUsdc ? requestPmFaucet(connection, publicKey) : Promise.resolve(null),
+      requestSolDrip(publicKey),
+    ]);
+    if (pm) {
+      if (pm.funded) {
+        feed.push({ sig: pm.signature, label: `pm-AMM faucet: +${pm.usdc} mUSDC${pm.sol ? ` +${pm.sol} SOL` : ""}`, leg: "faucet", status: "confirmed", wallet: publicKey.toBase58() });
+        notes.push(`+${pm.usdc} mUSDC`);
+        if (!pm.sol && pm.solSkipped) notes.push(`pm-AMM faucet SOL skipped (${pm.solSkipped})`);
+      } else notes.push(`pm-AMM faucet: ${pm.reason}`);
+    }
+    if (drip.ok && "sig" in drip) {
+      feed.push({ sig: drip.sig, label: `AEGIS drip: +${drip.amountSol} SOL`, leg: "faucet", status: "confirmed", wallet: publicKey.toBase58() });
+      notes.push(`+${drip.amountSol} SOL`);
+    } else if (drip.ok && "skipped" in drip) {
+      notes.push(`SOL already funded (${drip.balanceSol.toFixed(3)})`);
+    } else if (!drip.ok) {
+      notes.push(`SOL drip: ${drip.reason}`);
     }
     let after = await getBalances(connection, publicKey).catch(() => before);
     // The public devnet RPC faucet is closed (HTTP 410); only try airdrops on a custom RPC.
@@ -113,7 +126,7 @@ export function AegisWalletProvider({ children }: { children: ReactNode }) {
     setBalances(after);
     if (after && after.sol < MIN_SOL) {
       setStatus("needs-sol");
-      setMessage(`${notes.join(" · ")}. This wallet needs ~0.02 devnet SOL for fees: use faucet.solana.com or top it up from a connected wallet.`);
+      setMessage(`${notes.join(" · ")}. This wallet still needs ~0.01 devnet SOL for fees: retry Faucet, use faucet.solana.com, or top it up from a connected wallet.`);
     } else {
       setStatus("ready");
       setMessage(notes.length ? notes.join(" · ") : "Wallet funded");

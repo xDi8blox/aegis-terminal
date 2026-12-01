@@ -80,6 +80,45 @@ export async function requestPmFaucet(connection: Connection, owner: PublicKey):
   }
 }
 
+export type DripResult =
+  | { ok: true; skipped: "already_funded"; balanceSol: number }
+  | { ok: true; amountSol: number; sig: string; solscan: string }
+  | { ok: false; reason: string; retryAfterSecs?: number };
+
+/** AEGIS /api/drip: 0.015 devnet SOL for fees, skipped if the wallet already has >= 0.01 SOL. */
+export async function requestSolDrip(owner: PublicKey): Promise<DripResult> {
+  try {
+    const res = await fetch("/api/drip", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ wallet: owner.toBase58() }),
+    });
+    const body = (await res.json()) as {
+      ok?: boolean;
+      skipped?: "already_funded";
+      balanceSol?: number;
+      amountSol?: number;
+      sig?: string;
+      solscan?: string;
+      error?: string;
+      retryAfterSecs?: number;
+    };
+    if (res.ok && body.ok && body.skipped === "already_funded") {
+      return { ok: true, skipped: "already_funded", balanceSol: Number(body.balanceSol ?? 0) };
+    }
+    if (res.ok && body.ok && body.sig) {
+      return { ok: true, amountSol: Number(body.amountSol ?? 0.015), sig: body.sig, solscan: body.solscan ?? "" };
+    }
+    return {
+      ok: false,
+      reason: body.error ?? `drip ${res.status}`,
+      retryAfterSecs: body.retryAfterSecs,
+    };
+  } catch (e) {
+    return { ok: false, reason: `drip unreachable (${e instanceof Error ? e.message : String(e)})` };
+  }
+}
+
 /** Public devnet airdrop (often closed / rate limited). Never throws. */
 export async function tryAirdrop(connection: Connection, owner: PublicKey, sol = 0.5): Promise<{ ok: boolean; sig?: string; reason?: string }> {
   try {

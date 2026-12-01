@@ -1,0 +1,74 @@
+[
+  {
+    "marketId": 193935209931349,
+    "marketPda": "J3aJG33LJLjpBjWvUJSyHvKCC7GAJqzGgicpnyKKMofi",
+    "signature": "5y5YRs6RCkaFMTVLFg4v5nsFgbm5FuJCLVZT5euz3V6Y3azTjTZVwHHtqAz4qNeFUAaFcX1Lj3CTDR8qvUWuP2bf",
+    "name": "AEGIS: SOL above $70 at Dec 8 21:00 UTC?",
+    "initialPriceBps": 6488,
+    "endTs": 1796763600,
+    "app": "https://pm-amm-devnet.vercel.app/market/193935209931349"
+  },
+  {
+    "marketId": 264963851102712,
+    "marketPda": "C782rD4F4dBLRyyQyYunFvyNRTTUfC3pbAjK8KCyTmdm",
+    "signature": "2ZNQ8twEn8pQzU3ngYpi986DpCGrfktkYsrL7NwxrCr1bJgvFd6t9334gED8DVfHrTRvmY1eo13sSnEtW6h1CTgM",
+    "name": "AEGIS: SOL above $66 at Dec 8 21:00 UTC?",
+    "initialPriceBps": 8261,
+    "endTs": 1796763600,
+    "app": "https://pm-amm-devnet.vercel.app/market/264963851102712"
+  },
+  {
+    "marketId": 33409528369720,
+    "marketPda": "8v1Yvv5x667EGTvhJ9GdRqa26q2UrXF1hvLYadQmARqH",
+    "signature": "5EC36MjzbCjZbjWSCyvwRpJddjRYBYe5YcwEt2SMeCzv7GdH9NJ9Ncn7vxAr6oRMByhgiBYQ1NuvN7pGgeEqaVcg",
+    "name": "AEGIS: SOL above $77 at Dec 8 21:00 UTC?",
+    "initialPriceBps": 3016,
+    "endTs": 1796763600,
+    "app": "https://pm-amm-devnet.vercel.app/market/33409528369720"
+  },
+  {
+    "marketId": 267564868424317,
+    "marketPda": "DT7KVEAEbMNrKiZS5B1LBFD18EXoMdU2o2efyuyaAd4x",
+    "signature": "4tM49Sr5DfoN9GPtGqxDuoKS5LvF4xCM4pAroCvbjZx5oCSbtyUB6wZuwPc2mXzho4HBrta7AxqNvfpqZckKzvgM",
+    "name": "AEGIS: BTC above $57,000 at Dec 8 21:00 UTC?",
+    "initialPriceBps": 8396,
+    "endTs": 1796763600,
+    "app": "https://pm-amm-devnet.vercel.app/market/267564868424317"
+  },
+  {
+    "marketId": 45294205110306,
+    "marketPda": "3aPVZHXBuam6BwAAVePz4Cv9vXB5N1th5ZW9eGKsC28e",
+    "signature": "4j3PiXRP8BgQKY27FuMxbjw9nZm46kFpjK4UZDFhtMjjwKBffd6kiszJLETriHyEwubVwpzY9KQEGfTLHRx1Br6Q",
+    "name": "AEGIS: BTC above $64,500 at Dec 8 21:00 UTC?",
+    "initialPriceBps": 1693,
+    "endTs": 1796763600,
+    "app": "https://pm-amm-devnet.vercel.app/market/45294205110306"
+  },
+  {
+    "marketId": 140230372845024,
+    "marketPda": "7Esf7ke5yeTXBxTzzvDSbsuoT7Z9XdeLrcyryNkDh61a",
+    "signature": "3ezpsi2SmiJG6K4UkoK9qVM3qsQQsqLZZ2Jr4wkif7XExU5Scz8MeQRaWEhkY4WojAa87bQrbC3TkkcYc2nNn8pn",
+    "name": "AEGIS: ETH above $1,600 at Dec 8 21:00 UTC?",
+    "initialPriceBps": 7502,
+    "endTs": 1796763600,
+    "app": "https://pm-amm-devnet.vercel.app/market/140230372845024"
+  },
+  {
+    "marketId": 145674522844931,
+    "marketPda": "HKwq3xcwcNiG9tdB2JyFZdJiMdCY3ugQWZ5gXCBtWKV5",
+    "signature": "61aRXBY4imrd93cnnywmby5kFLFKF3yf7C6cxUFBkTEg8xcvGTbmxnXu94J5mxFtik5DMq4kJ5GYhz31zH53HZkq",
+    "name": "AEGIS: ETH above $1,800 at Dec 8 21:00 UTC?",
+    "initialPriceBps": 2363,
+    "endTs": 1796763600,
+    "app": "https://pm-amm-devnet.vercel.app/market/145674522844931"
+  },
+  {
+    "marketId": 125967975781440,
+    "marketPda": "EiG5n551Lg6nDWHmJURhPd8TeqdSEF2Yh2LCBtrNvKuv",
+    "signature": "4SoYeDFp9V62m6tXmKD8q3gWEn79FNGGbaBV686uEEHWrY5JWbAavN7gxepfM7wXJHEg1nFTFTrxQP3PXCLxyDaC",
+    "name": "AEGIS: Fed cuts rates at the Dec 2026 FOMC?",
+    "initialPriceBps": 5000,
+    "endTs": 1796763600,
+    "app": "https://pm-amm-devnet.vercel.app/market/125967975781440"
+  }
+]
