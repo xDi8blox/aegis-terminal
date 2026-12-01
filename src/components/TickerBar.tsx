@@ -37,7 +37,9 @@ export default function TickerBar({
   };
 
   const statusTone = w.status === "ready" ? "emerald" : w.status === "funding" || w.status === "loading" ? "amber" : "crimson";
-  const msg = w.message ?? (w.status === "needs-sol" ? "This wallet needs devnet SOL for fees." : null);
+  const rawMsg = w.message ?? (w.status === "needs-sol" ? "This wallet needs devnet SOL for fees." : null);
+  // Public devnet RPC throttling surfaces as raw JSON-RPC errors: show a human line instead.
+  const msg = rawMsg && /429|rate limit/i.test(rawMsg) ? "Devnet RPC is rate-limiting balance reads: retrying automatically." : rawMsg;
   const showMsg = !!msg && hideMsg !== msg;
 
   // Success / info toasts auto-dismiss; "needs SOL" stays until resolved.
@@ -154,7 +156,7 @@ export default function TickerBar({
       </div>
 
       {/* toasts / popovers under the bar */}
-      <div className="pointer-events-none absolute top-[46px] right-2 z-40 flex w-[440px] flex-col items-end gap-1.5">
+      <div className="pointer-events-none absolute top-[46px] right-2 z-40 flex w-[326px] flex-col items-end gap-1.5">
         <AnimatePresence>
           {showMsg && (
             <motion.div
@@ -169,7 +171,7 @@ export default function TickerBar({
                 <LiveDot tone={w.status === "needs-sol" ? "amber" : w.status === "funding" ? "amber" : "emerald"} />
               </span>
               <div className="min-w-0 flex-1 leading-relaxed">
-                {msg}
+                <span className="line-clamp-3 break-words">{msg}</span>
                 {w.status === "needs-sol" && w.publicKey && (
                   <div className="mt-1 flex flex-wrap gap-2">
                     <a
