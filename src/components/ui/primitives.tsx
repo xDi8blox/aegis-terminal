@@ -72,7 +72,7 @@ export function Tabs<T extends string>({
             key={t.value}
             type="button"
             onClick={() => onChange(t.value)}
-            className={`relative flex items-center gap-1.5 px-3 text-[10px] font-semibold tracking-[0.14em] uppercase transition-colors ${on ? "text-ink" : "text-muted hover:text-ink"}`}
+            className={`relative flex shrink-0 items-center gap-1.5 px-3 text-[10px] font-semibold whitespace-nowrap tracking-[0.14em] uppercase transition-colors ${on ? "text-ink" : "text-muted hover:text-ink"}`}
           >
             {t.label}
             {!!t.n && <span className={`num px-1 text-[9.5px] ${on ? "bg-emerald/15 text-emerald" : "bg-line text-muted"}`}>{t.n}</span>}

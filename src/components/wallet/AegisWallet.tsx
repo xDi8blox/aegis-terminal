@@ -16,6 +16,7 @@ import {
   requestSolDrip,
   resetBurner,
   tryAirdrop,
+  waitForSol,
 } from "@/lib/burner";
 import { useTxFeed } from "./TxFeed";
 
@@ -33,6 +34,8 @@ interface Ctx {
   message: string | null;
   refresh: () => Promise<void>;
   fund: () => Promise<void>;
+  /** Fresh SOL read; in burner mode, drips more SOL first when below `minSol`. Returns the SOL balance. */
+  ensureSol: (minSol: number) => Promise<number>;
   signAndSend: (tx: Transaction) => Promise<string>;
   topUpBurnerFromWallet: (sol: number) => Promise<string>;
   exportKey: () => string | null;
@@ -56,6 +59,8 @@ export function AegisWalletProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<WalletStatus>("loading");
   const [message, setMessage] = useState<string | null>(null);
   const fundedOnce = useRef<string | null>(null);
+  const lastAutoTopUp = useRef(0);
+  const fundRef = useRef<(() => Promise<void>) | null>(null);
 
   const setMode = useCallback((m: WalletMode) => {
     localStorage.setItem(MODE_KEY, m);
@@ -82,6 +87,11 @@ export function AegisWalletProvider({ children }: { children: ReactNode }) {
       const b = await getBalances(connection, publicKey);
       setBalances(b);
       setStatus((s) => (s === "funding" ? s : b.sol < MIN_SOL ? "needs-sol" : "ready"));
+      // Burner ran low (e.g. Velocity account rent ate the first drip): top up SOL automatically.
+      if (mode === "burner" && b.sol < MIN_SOL && fundedOnce.current === publicKey.toBase58() && Date.now() - lastAutoTopUp.current > 90_000) {
+        lastAutoTopUp.current = Date.now();
+        void fundRef.current?.();
+      }
     } catch (e) {
       setMessage(e instanceof Error ? e.message : String(e));
     }
@@ -105,15 +115,20 @@ export function AegisWalletProvider({ children }: { children: ReactNode }) {
         if (!pm.sol && pm.solSkipped) notes.push(`pm-AMM faucet SOL skipped (${pm.solSkipped})`);
       } else notes.push(`pm-AMM faucet: ${pm.reason}`);
     }
+    let after: Balances | null = before;
     if (drip.ok && "sig" in drip) {
       feed.push({ sig: drip.sig, label: `AEGIS drip: +${drip.amountSol} SOL`, leg: "faucet", status: "confirmed", wallet: publicKey.toBase58() });
       notes.push(`+${drip.amountSol} SOL`);
+      // The transfer is confirmed: wait out lagging RPC nodes so the bar never shows a stale 0.000.
+      after = await waitForSol(connection, publicKey, Math.max(MIN_SOL, drip.balanceSol - 0.001));
     } else if (drip.ok && "skipped" in drip) {
-      notes.push(`SOL already funded (${drip.balanceSol.toFixed(3)})`);
+      notes.push(`SOL ready (${drip.balanceSol.toFixed(3)})`);
+      after = await getBalances(connection, publicKey).catch(() => before);
     } else if (!drip.ok) {
       notes.push(`SOL drip: ${drip.reason}`);
+      after = await getBalances(connection, publicKey).catch(() => before);
     }
-    let after = await getBalances(connection, publicKey).catch(() => before);
+    if (pm?.funded && after && after.usdc < 10) after = { ...after, usdc: Math.max(after.usdc, pm.usdc) };
     // The public devnet RPC faucet is closed (HTTP 410); only try airdrops on a custom RPC.
     if (after && after.sol < MIN_SOL && !RPC_URL.includes("api.devnet.solana.com")) {
       const a = await tryAirdrop(connection, publicKey);
@@ -126,12 +141,39 @@ export function AegisWalletProvider({ children }: { children: ReactNode }) {
     setBalances(after);
     if (after && after.sol < MIN_SOL) {
       setStatus("needs-sol");
-      setMessage(`${notes.join(" · ")}. This wallet still needs ~0.01 devnet SOL for fees: retry Faucet, use faucet.solana.com, or top it up from a connected wallet.`);
+      setMessage(`${notes.join(" · ")}. Wallet needs a little devnet SOL for fees: tap DRIP, use faucet.solana.com, or top up from a connected wallet.`);
     } else {
       setStatus("ready");
       setMessage(notes.length ? notes.join(" · ") : "Wallet funded");
     }
   }, [publicKey, connection, feed]);
+  useEffect(() => {
+    fundRef.current = fund;
+  }, [fund]);
+
+  const ensureSol = useCallback(
+    async (minSol: number) => {
+      if (!publicKey) return 0;
+      let b = await getBalances(connection, publicKey).catch(() => null);
+      if (b && b.sol >= minSol) {
+        setBalances(b);
+        return b.sol;
+      }
+      if (mode === "burner") {
+        const d = await requestSolDrip(publicKey);
+        if (d.ok && "sig" in d) {
+          feed.push({ sig: d.sig, label: `AEGIS drip: +${d.amountSol} SOL`, leg: "faucet", status: "confirmed", wallet: publicKey.toBase58() });
+          b = (await waitForSol(connection, publicKey, Math.max(MIN_SOL, d.balanceSol - 0.001))) ?? b;
+        }
+      }
+      if (b) {
+        setBalances(b);
+        setStatus(b.sol < MIN_SOL ? "needs-sol" : "ready");
+      }
+      return b?.sol ?? 0;
+    },
+    [publicKey, connection, mode, feed],
+  );
 
   // Burner: auto-fund once per key on first load (if low).
   useEffect(() => {
@@ -204,6 +246,7 @@ export function AegisWalletProvider({ children }: { children: ReactNode }) {
     message,
     refresh,
     fund,
+    ensureSol,
     signAndSend,
     topUpBurnerFromWallet,
     exportKey: () => exportBurner(),

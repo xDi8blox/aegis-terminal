@@ -12,12 +12,12 @@ export const metadata: Metadata = {
     "Trade Velocity perps on Solana and shield them with $PREDICT pm-AMM event hedges. Interactive payoff engine, one-click two-leg execution, burner-wallet judge mode.",
 };
 
-export const viewport: Viewport = { themeColor: "#000000" };
+export const viewport: Viewport = { themeColor: "#000000", width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${inter.variable} ${jetbrains.variable} h-full antialiased`}>
-      <body className="min-h-full bg-black">{children}</body>
+    <html lang="en" className={`${inter.variable} ${jetbrains.variable} h-full w-full max-w-[100vw] overflow-x-hidden antialiased`}>
+      <body className="min-h-full w-full max-w-[100vw] overflow-x-hidden bg-black">{children}</body>
     </html>
   );
 }

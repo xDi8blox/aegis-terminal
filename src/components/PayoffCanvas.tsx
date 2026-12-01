@@ -235,11 +235,11 @@ export default function PayoffCanvas({
   return (
     <div className="panel flex h-full min-h-0 flex-col">
       {/* header */}
-      <div className="flex h-9 shrink-0 items-center gap-3 border-b border-line px-3">
-        <span className="lbl !text-[#a0a0ac]">Payoff @ Expiry</span>
-        <span className="num text-[10.5px] text-ink">({symbol})</span>
+      <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-3 py-1.5 lg:h-9 lg:flex-nowrap lg:py-0">
+        <span className="lbl shrink-0 whitespace-nowrap !text-[#a0a0ac]">Payoff @ Expiry</span>
+        <span className="num shrink-0 text-[10.5px] whitespace-nowrap text-ink">({symbol})</span>
         <span className="hidden min-w-0 truncate text-[10.5px] text-muted 2xl:block">{eventLabel ? `hedge · ${eventLabel}` : "no hedge selected"}</span>
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex max-w-full items-center gap-1 max-lg:-mx-3 max-lg:w-[calc(100%+24px)] max-lg:overflow-x-auto max-lg:px-3 max-lg:[scrollbar-width:none] max-lg:[&::-webkit-scrollbar]:hidden">
           {(["crash", "squeeze", "yes", "no"] as ShockKind[]).map((k) => {
             const on = shock?.kind === k;
             return (
@@ -248,7 +248,7 @@ export default function PayoffCanvas({
                 whileTap={{ scale: 0.97 }}
                 onClick={() => runShock(k)}
                 disabled={!hedge && (k === "yes" || k === "no")}
-                className={`relative h-6 px-2 text-[9.5px] font-semibold tracking-[0.12em] transition-colors disabled:opacity-30 ${on ? "text-black" : "text-muted hover:text-ink"}`}
+                className={`relative h-6 shrink-0 px-2 text-[9.5px] font-semibold tracking-[0.12em] whitespace-nowrap transition-colors disabled:opacity-30 ${on ? "text-black" : "text-muted hover:text-ink"}`}
               >
                 {on && <motion.span layoutId="shock-chip" transition={SPRING} className="absolute inset-0 -z-0 bg-amber" style={{ borderRadius: 1 }} />}
                 <span className="relative">{SHOCK_LABEL[k]}</span>
@@ -258,9 +258,9 @@ export default function PayoffCanvas({
           <motion.button
             whileTap={{ scale: 0.97 }}
             onClick={() => runShock(adverse)}
-            className="ml-1 flex h-6 items-center gap-1.5 border border-amber/60 bg-amber/10 px-2.5 text-[9.5px] font-bold tracking-[0.14em] text-amber hover:bg-amber/20"
+            className="ml-1 flex h-6 shrink-0 items-center gap-1.5 border border-amber/60 whitespace-nowrap max-lg:order-first max-lg:mr-1 max-lg:ml-0 bg-amber/10 px-2.5 text-[9.5px] font-bold tracking-[0.14em] text-amber hover:bg-amber/20"
           >
-            <Zap className="h-3 w-3" /> SIMULATE EVENT SHOCK
+            <Zap className="h-3 w-3" /> <span className="hidden sm:inline">SIMULATE EVENT </span>SHOCK
           </motion.button>
         </div>
       </div>
@@ -459,9 +459,9 @@ export default function PayoffCanvas({
         </motion.div>
 
         {/* legend */}
-        <div className="pointer-events-none absolute bottom-[34px] flex items-center gap-4 border border-line bg-black/80 px-2.5 py-1.5 text-[9.5px] font-semibold tracking-[0.12em] text-muted" style={{ left: M.l + 10 }}>
+        <div className="pointer-events-none absolute bottom-[34px] grid grid-cols-2 items-center gap-x-3 gap-y-1 border border-line bg-black/80 px-2.5 py-1.5 text-[9px] font-semibold tracking-[0.1em] whitespace-nowrap text-muted max-lg:right-3 lg:flex lg:gap-4 lg:text-[9.5px] lg:tracking-[0.12em]" style={{ left: M.l + 10 }}>
           <Leg c={C.u} t="UNHEDGED" />
-          {hedge && <Leg c={C.h} t={ev ? "HEDGED (PERP + EVENT)" : "HEDGED (IF EVENT PAYS)"} thick />}
+          {hedge && <Leg c={C.h} t={ev ? "HEDGED (PERP + EVENT)" : "HEDGED (IF EVENT PAYS)"} short="HEDGED" thick />}
           {hedge && <Leg c={C.yes} t="EVENT = YES" dash />}
           {hedge && <Leg c={C.no} t="EVENT = NO" dash />}
         </div>
@@ -551,7 +551,7 @@ export default function PayoffCanvas({
             </motion.div>
           )}
         </AnimatePresence>
-        <div className="pointer-events-none absolute right-3 bottom-[34px] border border-line bg-black/80 px-2 py-1 text-[9.5px] text-muted">
+        <div className="pointer-events-none absolute right-3 bottom-[34px] border border-line bg-black/80 px-2 py-1 text-[9.5px] text-muted max-lg:hidden">
           Payoff per position · {fmtUsd(perp.collateral, 0)} @ {perp.leverage}x · excludes funding
         </div>
       </div>
@@ -572,13 +572,20 @@ function Kpi({ k, v, sub, hi, last }: { k: string; v: React.ReactNode; sub: stri
   );
 }
 
-function Leg({ c, t, dash, thick }: { c: string; t: string; dash?: boolean; thick?: boolean }) {
+function Leg({ c, t, short, dash, thick }: { c: string; t: string; short?: string; dash?: boolean; thick?: boolean }) {
   return (
     <span className="flex items-center gap-1.5">
       <svg width="18" height="4">
         <line x1="0" x2="18" y1="2" y2="2" stroke={c} strokeWidth={thick ? 2.4 : 1.6} strokeDasharray={dash ? "4 3" : undefined} />
       </svg>
-      {t}
+      {short ? (
+        <>
+          <span className="lg:hidden">{short}</span>
+          <span className="max-lg:hidden">{t}</span>
+        </>
+      ) : (
+        t
+      )}
     </span>
   );
 }

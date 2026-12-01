@@ -51,7 +51,7 @@ export default function CombinedBook({
 
   return (
     <div className="panel flex h-full min-h-0 flex-col">
-      <div className="flex h-8 shrink-0 items-stretch border-b border-line">
+      <div className="flex h-8 shrink-0 items-stretch overflow-x-auto border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <Tabs id="ledger" tabs={tabs} value={tab} onChange={setTab} />
         {tab === "feed" && txs.length > 0 && (
           <button onClick={clear} className="mr-3 ml-auto text-[9.5px] font-semibold tracking-[0.12em] text-dim uppercase hover:text-crimson">

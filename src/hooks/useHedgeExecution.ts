@@ -94,13 +94,16 @@ export function useHedgeExecution({
     return { sig, label: j.label, note: sim.note ?? (j.oracleStale ? j.oracleNote : undefined) };
   }
 
-  const solCheck = () =>
-    w.balances && w.balances.sol < 0.003
-      ? `Wallet ${short(wallet)} has ${w.balances.sol.toFixed(4)} devnet SOL: needs ~0.02 SOL for fees/rent. Fund it at faucet.solana.com${w.mode === "burner" ? " or top it up from a connected wallet" : ""}, then retry.`
+  const solCheck = async () => {
+    // Fresh read + automatic burner top-up (Velocity onboarding rent can eat the first drip).
+    const sol = await w.ensureSol(0.003).catch(() => w.balances?.sol ?? 0);
+    return sol < 0.003
+      ? `Wallet ${short(wallet)} has ${sol.toFixed(4)} devnet SOL: needs ~0.02 SOL for fees/rent. Fund it at faucet.solana.com${w.mode === "burner" ? " or top it up from a connected wallet" : ""}, then retry.`
       : null;
+  };
 
   async function runPerp(): Promise<{ ok: boolean; sig?: string }> {
-    const noSol = solCheck();
+    const noSol = await solCheck();
     if (noSol) {
       setS1({ state: "failed", sigs: [], detail: noSol, note: "You can still preview the payoff; the hedge leg needs SOL too." });
       return { ok: false };
@@ -134,7 +137,7 @@ export function useHedgeExecution({
       setS2({ state: "failed", sigs: [], detail: "Hedge spend must be > 0" });
       return { ok: false };
     }
-    const noSol = solCheck();
+    const noSol = await solCheck();
     if (noSol) {
       setS2({ state: "failed", sigs: [], detail: noSol });
       return { ok: false };

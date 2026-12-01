@@ -47,13 +47,39 @@ const tokenBal = (connection: Connection, mint: PublicKey, owner: PublicKey) =>
     .then((b) => Number(b.value.uiAmount ?? 0))
     .catch(() => 0);
 
-export async function getBalances(connection: Connection, owner: PublicKey): Promise<Balances> {
+async function getBalancesDirect(connection: Connection, owner: PublicKey): Promise<Balances> {
   const [lamports, usdc, dusdt] = await Promise.all([
     connection.getBalance(owner),
     tokenBal(connection, PM_AMM.usdcMint, owner),
     tokenBal(connection, VELOCITY.dUsdtMint, owner),
   ]);
   return { sol: lamports / LAMPORTS_PER_SOL, usdc, dusdt };
+}
+
+/**
+ * Balances via the AEGIS server proxy (/api/wallet/balances: one batched read with devnet RPC
+ * failover), falling back to a direct browser read. Avoids browser-side 429s on the public RPC.
+ */
+export async function getBalances(connection: Connection, owner: PublicKey): Promise<Balances> {
+  try {
+    const res = await fetch(`/api/wallet/balances?pubkey=${owner.toBase58()}`, { cache: "no-store" });
+    const b = (await res.json()) as { ok?: boolean; sol?: number; usdc?: number; dusdt?: number; error?: string };
+    if (res.ok && b.ok) return { sol: Number(b.sol ?? 0), usdc: Number(b.usdc ?? 0), dusdt: Number(b.dusdt ?? 0) };
+    throw new Error(b.error ?? `balances ${res.status}`);
+  } catch {
+    return getBalancesDirect(connection, owner);
+  }
+}
+
+/** Re-read balances until SOL reaches `minSol` (RPC nodes can lag a freshly confirmed transfer). */
+export async function waitForSol(connection: Connection, owner: PublicKey, minSol: number, tries = 6): Promise<Balances | null> {
+  let last: Balances | null = null;
+  for (let i = 0; i < tries; i++) {
+    last = await getBalances(connection, owner).catch(() => last);
+    if (last && last.sol >= minSol) return last;
+    await new Promise((r) => setTimeout(r, 900 + i * 400));
+  }
+  return last;
 }
 
 export type FundResult =
@@ -82,10 +108,10 @@ export async function requestPmFaucet(connection: Connection, owner: PublicKey):
 
 export type DripResult =
   | { ok: true; skipped: "already_funded"; balanceSol: number }
-  | { ok: true; amountSol: number; sig: string; solscan: string }
+  | { ok: true; amountSol: number; balanceSol: number; sig: string; solscan: string }
   | { ok: false; reason: string; retryAfterSecs?: number };
 
-/** AEGIS /api/drip: 0.015 devnet SOL for fees, skipped if the wallet already has >= 0.01 SOL. */
+/** AEGIS /api/drip: 0.015 devnet SOL for fees/rent, skipped if the wallet already has >= 0.01 SOL (up to 3 drips/hour). */
 export async function requestSolDrip(owner: PublicKey): Promise<DripResult> {
   try {
     const res = await fetch("/api/drip", {
@@ -107,7 +133,7 @@ export async function requestSolDrip(owner: PublicKey): Promise<DripResult> {
       return { ok: true, skipped: "already_funded", balanceSol: Number(body.balanceSol ?? 0) };
     }
     if (res.ok && body.ok && body.sig) {
-      return { ok: true, amountSol: Number(body.amountSol ?? 0.015), sig: body.sig, solscan: body.solscan ?? "" };
+      return { ok: true, amountSol: Number(body.amountSol ?? 0.015), balanceSol: Number(body.balanceSol ?? body.amountSol ?? 0.015), sig: body.sig, solscan: body.solscan ?? "" };
     }
     return {
       ok: false,

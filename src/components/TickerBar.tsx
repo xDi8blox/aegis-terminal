@@ -1,9 +1,9 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
 import { useWallet } from "@solana/wallet-adapter-react";
-import { Check, Copy, Droplets, ExternalLink, KeyRound, Loader2, RefreshCw, X } from "lucide-react";
+import { Check, ChevronDown, Copy, Droplets, ExternalLink, KeyRound, Loader2, RefreshCw, X } from "lucide-react";
 import { useAegisWallet } from "./wallet/AegisWallet";
 import { solscanAccount, type PerpSymbol } from "@/lib/constants";
 import { short } from "@/lib/format";
@@ -39,7 +39,11 @@ export default function TickerBar({
   const statusTone = w.status === "ready" ? "emerald" : w.status === "funding" || w.status === "loading" ? "amber" : "crimson";
   const rawMsg = w.message ?? (w.status === "needs-sol" ? "This wallet needs devnet SOL for fees." : null);
   // Public devnet RPC throttling surfaces as raw JSON-RPC errors: show a human line instead.
-  const msg = rawMsg && /429|rate limit/i.test(rawMsg) ? "Devnet RPC is rate-limiting balance reads: retrying automatically." : rawMsg;
+  const msg = !rawMsg
+    ? null
+    : /429|Too Many Requests|rate.?limit(?!ed\b)/i.test(rawMsg) && !/drip limit/i.test(rawMsg)
+      ? "Devnet RPC is busy: retrying automatically."
+      : rawMsg.replace(/rate_limited/g, "rate limited, retry in a minute");
   const showMsg = !!msg && hideMsg !== msg;
 
   // Success / info toasts auto-dismiss; "needs SOL" stays until resolved.
@@ -50,7 +54,8 @@ export default function TickerBar({
   }, [msg, w.status]);
 
   return (
-    <header className="panel relative z-30 flex h-[42px] items-stretch">
+    <>
+    <header className="panel relative z-30 hidden h-[42px] items-stretch lg:flex">
       {/* wordmark */}
       <div className="flex shrink-0 items-center gap-2.5 border-r border-line pr-4 pl-3.5">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
@@ -155,8 +160,84 @@ export default function TickerBar({
         {w.mode === "adapter" && <WalletMultiButton />}
       </div>
 
+    </header>
+
+      {/* ───── mobile header (< lg): two compact rows, nothing wider than the viewport ───── */}
+      <header className="panel relative z-30 w-full max-w-[100vw] border-b border-line lg:hidden">
+        <div className="flex h-11 min-w-0 items-center gap-2 px-3">
+          <div className="flex shrink-0 items-center gap-2">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
+              <path d="M12 2 3 6v6c0 5 3.8 8.9 9 10 5.2-1.1 9-5 9-10V6l-9-4Z" stroke="#00e676" strokeWidth="1.7" />
+              <path d="M12 6.5v11M7.5 12h9" stroke="#00e676" strokeWidth="1.2" opacity=".55" />
+            </svg>
+            <span className="text-[13px] font-[800] tracking-[0.24em] text-ink">AEGIS</span>
+            <span className="hidden min-[400px]:inline-flex">
+              <LiveDot tone={feedOk ? "emerald" : "crimson"} />
+            </span>
+          </div>
+          <MarketPill tickers={tickers} selected={selected} onSelect={onSelect} />
+          <Segmented
+            id="wallet-mode-m"
+            size="sm"
+            className="ml-auto w-[112px] shrink-0 [&_button]:!text-[9px] [&_button]:!tracking-[0.08em]"
+            value={w.mode}
+            onChange={(m) => w.setMode(m)}
+            options={[
+              { value: "burner", label: "Burner", tone: "ink" },
+              { value: "adapter", label: "Wallet", tone: "ink" },
+            ]}
+          />
+        </div>
+        <div className="flex h-9 min-w-0 items-center gap-2 border-t border-line px-3 text-[10.5px]">
+          {w.publicKey ? (
+            <>
+              <LiveDot tone={statusTone} />
+              <a href={solscanAccount(w.publicKey.toBase58())} target="_blank" rel="noreferrer" className="num shrink-0 text-ink">
+                {short(w.publicKey.toBase58())}
+              </a>
+              <span className="h-3 w-px shrink-0 bg-line-2" />
+              <div className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden">
+                <Bal k="SOL" v={w.balances?.sol} d={3} warn={!!w.balances && w.balances.sol < 0.003} />
+                <Bal k="mUSDC" v={w.balances?.usdc} d={2} />
+                <span className="hidden min-[400px]:flex">
+                  <Bal k="dUSDT" v={w.balances?.dusdt} d={0} />
+                </span>
+              </div>
+              <motion.button
+                whileTap={{ scale: 0.94 }}
+                disabled={busy || w.status === "funding"}
+                onClick={async () => {
+                  setBusy(true);
+                  setHideMsg(null);
+                  await w.fund().finally(() => setBusy(false));
+                }}
+                className="flex h-6 shrink-0 items-center gap-1 border border-emerald/40 px-1.5 text-[9.5px] font-semibold tracking-[0.12em] text-emerald active:bg-emerald/10 disabled:opacity-50"
+                aria-label="Fund wallet"
+              >
+                {busy || w.status === "funding" ? <Loader2 className="h-3 w-3 animate-spin" /> : <Droplets className="h-3 w-3" />} DRIP
+              </motion.button>
+              <button onClick={() => w.refresh()} className="flex h-6 w-5 shrink-0 items-center justify-center text-muted" aria-label="Refresh balances">
+                <RefreshCw className="h-3 w-3" />
+              </button>
+              {w.mode === "burner" && (
+                <button onClick={() => setShowKey((s) => !s)} className={`flex h-6 w-5 shrink-0 items-center justify-center ${showKey ? "text-amber" : "text-muted"}`} aria-label="Export / reset burner">
+                  <KeyRound className="h-3 w-3" />
+                </button>
+              )}
+            </>
+          ) : (
+            <span className="lbl">Connect a devnet wallet</span>
+          )}
+          {w.mode === "adapter" && (
+            <div className="ml-auto shrink-0">
+              <WalletMultiButton />
+            </div>
+          )}
+        </div>
+      </header>
+
       {/* toasts / popovers under the bar */}
-      <div className="pointer-events-none absolute top-[46px] right-2 z-40 flex w-[326px] flex-col items-end gap-1.5">
+      <div className="pointer-events-none fixed top-[88px] right-3 left-3 z-[60] flex max-w-[calc(100vw-24px)] flex-col items-stretch gap-1.5 sm:left-auto sm:right-4 sm:w-[340px] sm:max-w-sm lg:top-[46px] lg:right-2 lg:w-[326px]">
         <AnimatePresence>
           {showMsg && (
             <motion.div
@@ -171,7 +252,7 @@ export default function TickerBar({
                 <LiveDot tone={w.status === "needs-sol" ? "amber" : w.status === "funding" ? "amber" : "emerald"} />
               </span>
               <div className="min-w-0 flex-1 leading-relaxed">
-                <span className="line-clamp-3 break-words">{msg}</span>
+                <span className="line-clamp-4 break-words">{msg}</span>
                 {w.status === "needs-sol" && w.publicKey && (
                   <div className="mt-1 flex flex-wrap gap-2">
                     <a
@@ -225,7 +306,7 @@ export default function TickerBar({
           )}
         </AnimatePresence>
       </div>
-    </header>
+    </>
   );
 }
 
@@ -235,5 +316,81 @@ function Bal({ k, v, d, warn }: { k: string; v: number | undefined; d: number; w
       <span className="text-[9px] font-semibold tracking-[0.12em] text-muted">{k}</span>
       {v == null ? <span className="num text-dim">—</span> : <Rolling value={v} format={(n) => fmtNum(n, d)} className={warn ? "text-crimson" : "text-ink"} />}
     </span>
+  );
+}
+
+/** Mobile market switcher: compact pill + animated dropdown of the three perps. */
+function MarketPill({ tickers, selected, onSelect }: { tickers: PerpTicker[] | null; selected: PerpSymbol; onSelect: (s: PerpSymbol) => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    window.addEventListener("pointerdown", close);
+    return () => window.removeEventListener("pointerdown", close);
+  }, [open]);
+  const t = tickers?.find((x) => x.symbol === selected) ?? null;
+  const up = (t?.change24hPct ?? 0) >= 0;
+  return (
+    <div ref={ref} className="relative min-w-0">
+      <motion.button
+        whileTap={{ scale: 0.97 }}
+        onClick={() => setOpen((o) => !o)}
+        className="flex h-7 min-w-0 items-center gap-1.5 border border-line-2 bg-panel-2 px-2 whitespace-nowrap"
+        aria-expanded={open}
+      >
+        <span className="text-[9.5px] font-semibold tracking-[0.1em] whitespace-nowrap text-ink">{selected}</span>
+        {t ? (
+          <Rolling value={t.markPrice} format={(n) => `$${fmtNum(n, priceDecimals(t.markPrice))}`} className="text-[11.5px] font-semibold text-ink" />
+        ) : (
+          <span className="h-2 w-10 animate-pulse bg-line" />
+        )}
+        {t && <span className={`num hidden text-[9.5px] min-[430px]:inline ${up ? "text-emerald" : "text-crimson"}`}>{up ? "▲" : "▼"}{Math.abs(t.change24hPct).toFixed(1)}%</span>}
+        <motion.span animate={{ rotate: open ? 180 : 0 }} transition={SPRING} className="text-muted">
+          <ChevronDown className="h-3 w-3" />
+        </motion.span>
+      </motion.button>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: -4, scaleY: 0.96 }}
+            animate={{ opacity: 1, y: 0, scaleY: 1 }}
+            exit={{ opacity: 0, y: -4, scaleY: 0.96 }}
+            transition={{ duration: 0.16 }}
+            style={{ transformOrigin: "top" }}
+            className="absolute top-[34px] left-0 z-50 w-[min(260px,calc(100vw-24px))] border border-line-2 bg-panel-2 shadow-[0_18px_48px_-12px_#000]"
+          >
+            {(tickers ?? []).map((x) => {
+              const on = x.symbol === selected;
+              const u = x.change24hPct >= 0;
+              return (
+                <button
+                  key={x.symbol}
+                  onClick={() => {
+                    onSelect(x.symbol);
+                    setOpen(false);
+                  }}
+                  className={`relative flex w-full items-center justify-between gap-3 border-b border-line px-3 py-2.5 text-left last:border-b-0 ${on ? "bg-panel-3" : "active:bg-panel-3"}`}
+                >
+                  {on && <motion.span layoutId="mkt-pill-on" transition={SPRING} className="absolute inset-y-0 left-0 w-[2px] bg-emerald shadow-[0_0_10px_#00e676]" />}
+                  <span className="flex flex-col">
+                    <span className={`text-[10.5px] font-semibold tracking-[0.12em] ${on ? "text-ink" : "text-muted"}`}>{x.symbol}</span>
+                    <span className="num text-[9.5px] text-dim">{x.maxLeverage}x · F {(x.fundingLong * 100).toFixed(4)}%</span>
+                  </span>
+                  <span className="flex flex-col items-end">
+                    <span className="num text-[12px] font-semibold text-ink">${fmtNum(x.markPrice, priceDecimals(x.markPrice))}</span>
+                    <span className={`num text-[10px] ${u ? "text-emerald" : "text-crimson"}`}>
+                      {u ? "▲" : "▼"} {Math.abs(x.change24hPct).toFixed(2)}%
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }
