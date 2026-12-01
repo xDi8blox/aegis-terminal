@@ -1,5 +1,7 @@
 # AEGIS — Event-Hedged Perps Terminal
 
+**Live demo:** [https://aegis-terminal-puce.vercel.app](https://aegis-terminal-puce.vercel.app)
+
 **Trade a Solana perp and insure it against the event that would liquidate you, in one flow.**
 AEGIS pairs a **Velocity** perpetual (SOL / BTC / ETH-PERP) with an outcome-token hedge on the
 **$PREDICT pm-AMM**, and shows the combined payoff before you sign anything.
