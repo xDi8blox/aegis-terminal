@@ -1,21 +1,28 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ExternalLink, Info } from "lucide-react";
-import Header from "./Header";
-import MarketStrip from "./MarketStrip";
-import OrderTicket, { type PerpDraft } from "./OrderTicket";
-import PayoffChart from "./PayoffChart";
-import HedgePicker, { type HedgeDraft } from "./HedgePicker";
-import ExecutionPanel, { type TrackedPosition } from "./ExecutionPanel";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { MotionConfig, motion } from "framer-motion";
+import TickerBar from "./TickerBar";
+import OrderTicket from "./OrderTicket";
+import PayoffCanvas, { type ShockKind } from "./PayoffCanvas";
+import HedgeMarkets from "./HedgeMarkets";
+import HedgeDock from "./HedgeDock";
 import CombinedBook from "./CombinedBook";
 import { useAegisWallet } from "./wallet/AegisWallet";
 import { useL2, useOutcomeHoldings, usePmMarkets, useTickers, useVelocityAccount } from "@/hooks/useMarketData";
+import { useHedgeExecution, type TrackedPosition } from "@/hooks/useHedgeExecution";
 import { PERP_MARKETS, type PerpSymbol } from "@/lib/constants";
 import { rankHedges } from "@/lib/event-match";
-import { perpMetrics, suggestHedgeSpend, type HedgeParams } from "@/lib/payoff";
+import { payoffStats, perpMetrics, suggestHedgeSpend, type HedgeParams } from "@/lib/payoff";
 import { quoteDto } from "@/lib/quote";
+import type { HedgeDraft, PerpDraft } from "@/lib/drafts";
 
 const TRACK_KEY = "aegis-tracked-v1";
+const SHOCKS: ShockKind[] = ["crash", "squeeze", "yes", "no"];
+
+const boot = {
+  hidden: { opacity: 0, y: 6 },
+  show: (i: number) => ({ opacity: 1, y: 0, transition: { delay: 0.04 + i * 0.06, duration: 0.28, ease: [0.22, 1, 0.36, 1] as const } }),
+};
 
 export default function Terminal() {
   const w = useAegisWallet();
@@ -30,6 +37,11 @@ export default function Terminal() {
     }
   });
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
+  // ?shock=crash|squeeze|yes|no auto-runs the stress test (demo / screenshot hook).
+  const [initialShock] = useState<ShockKind | null>(() => {
+    const s = new URLSearchParams(window.location.search).get("shock") as ShockKind | null;
+    return s && SHOCKS.includes(s) ? s : null;
+  });
 
   const tickers = useTickers();
   const book = useL2(symbol);
@@ -76,19 +88,84 @@ export default function Terminal() {
     market && quote && quote.out > 0 ? { side, cost: spend, tokens: quote.out / 1e6, event: market.parsed } : null;
 
   const perpParams = useMemo(() => ({ ...perp, entry: entry || 1 }), [perp, entry]);
+  const stats = payoffStats(perpParams, hedgeParams);
+
+  const onHedgeChange = (d: Partial<HedgeDraft>) => {
+    const { market: mk, ...rest } = d;
+    if (mk) setPicked({ ctx: ctxKey, market: mk });
+    // Freeze the currently-shown side/size when the user takes manual control.
+    setHedge((h) => ({ ...h, side, spend, ...rest }));
+  };
+
+  const exec = useHedgeExecution({
+    ticker,
+    perp,
+    hedge: effHedge,
+    market,
+    velocity: velocity.data,
+    onVelocityRefresh: velocity.reload,
+    onExecuted: (p) => saveTracked([p, ...tracked]),
+  });
+
+  /* cursor-tracked hairline sheen: CSS vars on one element, zero React re-renders */
+  const root = useRef<HTMLDivElement>(null);
+  const onPointerMove = (e: React.PointerEvent) => {
+    const el = root.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    el.style.setProperty("--mx", `${e.clientX - r.left}px`);
+    el.style.setProperty("--my", `${e.clientY - r.top}px`);
+  };
 
   return (
-    <div className="min-h-screen bg-bg">
-      <Header feedOk={!tickers.error && !!tickers.data} />
-      <main className="mx-auto max-w-[1680px] space-y-3 p-3">
-        <MarketStrip tickers={tickers.data} selected={symbol} onSelect={setSymbol} />
+    <MotionConfig reducedMotion="user">
+      <div
+        ref={root}
+        onPointerMove={onPointerMove}
+        className="hairline-grid grid min-h-screen grid-rows-[42px_auto] gap-px xl:h-screen xl:grid-rows-[42px_minmax(0,1fr)] xl:overflow-hidden"
+      >
+        <motion.div variants={boot} initial="hidden" animate="show" custom={0} className="min-w-0">
+          <TickerBar tickers={tickers.data} selected={symbol} onSelect={setSymbol} feedOk={!tickers.error && !!tickers.data} />
+        </motion.div>
 
-        <div className="grid grid-cols-1 gap-3 xl:grid-cols-[300px_minmax(0,1fr)_360px]">
-          <div className="space-y-3">
-            <OrderTicket ticker={ticker} book={book.data} draft={perp} onChange={setPerp} />
-          </div>
-          <div className="flex min-w-0 flex-col gap-3">
-            <PayoffChart perp={perpParams} hedge={hedgeParams} base={base} eventLabel={market?.name ?? null} />
+        <div className="grid min-h-0 grid-cols-1 gap-px xl:grid-cols-[300px_minmax(0,1fr)_340px]">
+          <motion.div variants={boot} initial="hidden" animate="show" custom={1} className="min-h-0">
+            <OrderTicket
+              ticker={ticker}
+              symbol={symbol}
+              onSymbol={setSymbol}
+              draft={perp}
+              onChange={setPerp}
+              velocity={velocity.data}
+              book={book.data}
+              onReview={exec.runPerpOnly}
+              busy={exec.busy}
+            />
+          </motion.div>
+
+          <motion.div
+            variants={boot}
+            initial="hidden"
+            animate="show"
+            custom={2}
+            className="grid min-h-0 min-w-0 grid-rows-[600px_300px] gap-px xl:grid-rows-[minmax(0,1fr)_224px]"
+          >
+            {ticker ? (
+              <PayoffCanvas
+                perp={perpParams}
+                hedge={hedgeParams}
+                symbol={symbol}
+                eventLabel={market?.name ?? null}
+                stats={stats}
+                initialShock={initialShock}
+              />
+            ) : (
+              <div className="panel flex items-center justify-center">
+                <span className="lbl flex items-center gap-2">
+                  <span className="live-dot h-1.5 w-1.5 rounded-full bg-emerald" /> Streaming Velocity marks…
+                </span>
+              </div>
+            )}
             <CombinedBook
               tracked={tracked.filter((t) => !w.publicKey || t.wallet === w.publicKey.toBase58())}
               onRemove={(id) => saveTracked(tracked.filter((t) => t.id !== id))}
@@ -98,48 +175,35 @@ export default function Terminal() {
               velocity={velocity.data}
               velocityError={velocity.error}
               onVelocityRefresh={velocity.reload}
+              book={book.data}
             />
-          </div>
-          <div className="space-y-3">
-            <HedgePicker
+          </motion.div>
+
+          <motion.div variants={boot} initial="hidden" animate="show" custom={3} className="panel flex min-h-0 flex-col max-xl:h-[1000px]">
+            <HedgeMarkets
               base={base}
               markets={pm.data}
               ranked={ranked}
-              draft={effHedge}
-              now={now}
-              onChange={(d) => {
-                const { market: mk, ...rest } = d;
-                if (mk) setPicked({ ctx: ctxKey, market: mk });
-                // Freeze the currently-shown side/size when the user takes manual control.
-                setHedge((h) => ({ ...h, side, spend, ...rest }));
-              }}
-              quote={quote}
+              selected={marketPk}
+              onPick={(pk) => onHedgeChange({ market: pk, autoSide: true, autoSize: true })}
               error={pm.error}
               loading={pm.loading}
+              now={now}
             />
-            <ExecutionPanel
-              ticker={ticker}
-              perp={perp}
-              hedge={effHedge}
+            <HedgeDock
               market={market}
+              draft={effHedge}
+              onChange={onHedgeChange}
+              quote={quote}
+              base={base}
+              saved={stats.saved}
+              lossCut={stats.lossCut}
+              exec={exec}
               velocity={velocity.data}
-              onVelocityRefresh={velocity.reload}
-              onExecuted={(p) => saveTracked([p, ...tracked])}
             />
-          </div>
+          </motion.div>
         </div>
-
-        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 pb-6 text-[10.5px] text-dim">
-          <span className="flex items-center gap-1.5">
-            <Info className="h-3 w-3" />
-            Devnet only. Marks: Velocity public data API (mainnet feed). Perp leg: Velocity devnet (dUSDT). Hedge leg: $PREDICT pm-AMM devnet (mUSDC). pm-AMM
-            markets are resolved by their creator after expiry (no oracle). Liquidation prices are isolated-margin estimates.
-          </span>
-          <a href="https://github.com/sparkfun-labs/pm-amm" target="_blank" rel="noreferrer" className="flex items-center gap-1 hover:text-ink">
-            pm-AMM <ExternalLink className="h-3 w-3" />
-          </a>
-        </footer>
-      </main>
-    </div>
+      </div>
+    </MotionConfig>
   );
 }

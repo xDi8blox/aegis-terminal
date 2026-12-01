@@ -105,3 +105,44 @@ export const fmtNum = (n: number, d = 2) =>
   n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 
 export const priceDecimals = (p: number) => (p >= 1000 ? 1 : p >= 10 ? 2 : 4);
+
+/** Chart x-domain: wide enough for the liquidation, the hedge strike, the shield and a ±15% shock. */
+export function payoffDomain(p: PerpParams, h: HedgeParams | null) {
+  const m = perpMetrics(p);
+  const span = Math.max((m.liqDistPct / 100) * 1.9, 0.17);
+  let lo = p.entry * (1 - span);
+  let hi = p.entry * (1 + span);
+  const k = h?.event?.strike;
+  if (k && k > lo * 0.85 && k < hi * 1.15) {
+    lo = Math.min(lo, k * 0.97);
+    hi = Math.max(hi, k * 1.03);
+  }
+  const s = shieldPrice(p, h);
+  if (s) {
+    lo = Math.min(lo, s * 0.97);
+    hi = Math.max(hi, s * 1.03);
+  }
+  return { lo: Math.max(lo, 0), hi };
+}
+
+/** Linked hedged curve if the event is price-linked, else the "hedge pays" scenario. */
+export function hedgedAt(p: PerpParams, h: HedgeParams | null, price: number): number {
+  const u = perpPnl(p, price);
+  if (!h) return u;
+  const wins = h.event ? sideWinsAt(h.side, h.event, price) : true;
+  return u + hedgePnl(h, wins);
+}
+
+export function payoffStats(p: PerpParams, h: HedgeParams | null) {
+  const m = perpMetrics(p);
+  const pts = buildPayoff(p, h, p.entry * 0.2, p.entry * 1.8, 641);
+  const worstU = Math.min(...pts.map((x) => x.unhedged));
+  const worstH = h ? Math.min(...pts.map((x) => (h.event ? (x.hedged as number) : h.side === "yes" ? x.hedgedYes : x.hedgedNo))) : worstU;
+  const saved = worstH - worstU;
+  const lossCut = worstU < 0 ? Math.max(-1, Math.min(1, 1 - worstH / worstU)) : 0;
+  const net = h ? h.tokens - h.cost : 0;
+  const atLiq = -p.collateral;
+  const liqYes = h ? atLiq + (h.side === "yes" ? net : -h.cost) : atLiq;
+  const liqNo = h ? atLiq + (h.side === "no" ? net : -h.cost) : atLiq;
+  return { ...m, worstU, worstH, saved, lossCut, payout: h ? h.tokens : 0, cost: h ? h.cost : 0, liqYes, liqNo, shield: shieldPrice(p, h), linked: !!h?.event };
+}

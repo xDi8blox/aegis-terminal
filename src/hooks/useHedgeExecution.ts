@@ -1,22 +1,18 @@
 "use client";
 import { useState } from "react";
-import { Transaction } from "@solana/web3.js";
-import { PublicKey } from "@solana/web3.js";
+import { PublicKey, Transaction } from "@solana/web3.js";
 import { mapAnchorError } from "@pm-amm/sdk";
-import { CheckCircle2, CircleDashed, ExternalLink, Loader2, Play, ShieldPlus, TriangleAlert, XCircle } from "lucide-react";
-import { useAegisWallet } from "./wallet/AegisWallet";
-import { useTxFeed } from "./wallet/TxFeed";
+import { useAegisWallet } from "@/components/wallet/AegisWallet";
+import { useTxFeed } from "@/components/wallet/TxFeed";
 import { minOutput, quoteSwap } from "@/lib/pm-amm-helpers";
 import { dirFor } from "@/lib/quote";
-import { solscanTx } from "@/lib/constants";
-import { fmtNum, fmtUsd, perpMetrics } from "@/lib/payoff";
+import { fmtNum, perpMetrics } from "@/lib/payoff";
 import type { PerpTicker, PmMarketDTO, VelocityAccountDTO } from "@/lib/types";
-import type { PerpDraft } from "./OrderTicket";
-import type { HedgeDraft } from "./HedgePicker";
+import type { PerpDraft, HedgeDraft } from "@/lib/drafts";
 import { short } from "@/lib/format";
 
-type StepState = "idle" | "running" | "done" | "failed" | "skipped";
-interface Step {
+export type StepState = "idle" | "running" | "done" | "failed" | "skipped";
+export interface Step {
   state: StepState;
   detail?: string;
   sigs: { sig: string; label: string }[];
@@ -49,7 +45,8 @@ const errMsg = (e: unknown) => {
   return m.split("\n")[0].slice(0, 220);
 };
 
-export default function ExecutionPanel({
+/** Two-leg orchestration (Velocity perp → pm-AMM swap). Logic unchanged from the MVP; UI-agnostic. */
+export function useHedgeExecution({
   ticker,
   perp,
   hedge,
@@ -210,78 +207,7 @@ export default function ExecutionPanel({
 
   const noWallet = !w.publicKey || !w.pmClient;
 
-  return (
-    <div className="panel flex flex-col">
-      <div className="flex items-center justify-between border-b border-line px-3.5 py-2.5">
-        <span className="panel-title">Orchestrated one-click hedge</span>
-        <span className="text-[10.5px] text-muted">2 sequential devnet txs · 1 wallet</span>
-      </div>
-      <div className="space-y-2.5 p-3.5">
-        <StepRow n={1} title="Velocity perp" sub={`${perp.direction.toUpperCase()} ${fmtNum(baseAmount, 4)} ${ticker?.base ?? ""} · ${fmtUsd(perp.collateral, 0)} dUSDT · ${perp.leverage}x`} chip="dUSDT" chipCls="border-crimson/30 text-crimson" step={s1} />
-        <StepRow
-          n={2}
-          title="pm-AMM hedge"
-          sub={market ? `BUY ${hedge.side.toUpperCase()} ${fmtUsd(hedge.spend)} · ${market.name}` : "no event selected"}
-          chip="mUSDC"
-          chipCls="border-cyan/30 text-cyan"
-          step={s2}
-        />
-        {velocity?.oracleStale && (
-          <div className="flex gap-2 rounded-md border border-amber/25 bg-amber/[0.06] p-2 text-[10.5px] leading-relaxed text-amber/90">
-            <TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0" />
-            <span>{velocity.oracleNote}</span>
-          </div>
-        )}
-        <button
-          disabled={busy || noWallet || !market}
-          onClick={runBoth}
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald py-2.5 text-[13px] font-semibold text-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldPlus className="h-4 w-4" />}
-          Execute hedged position
-        </button>
-        <div className="grid grid-cols-2 gap-2">
-          <button disabled={busy || noWallet} onClick={runPerpOnly} className="flex items-center justify-center gap-1.5 rounded-lg border border-line-2 py-2 text-[11.5px] text-muted transition hover:text-ink disabled:opacity-40">
-            <Play className="h-3 w-3" /> Perp leg only
-          </button>
-          <button disabled={busy || noWallet || !market} onClick={runHedgeOnly} className="flex items-center justify-center gap-1.5 rounded-lg border border-cyan/30 py-2 text-[11.5px] text-cyan transition hover:bg-cyan/10 disabled:opacity-40">
-            <Play className="h-3 w-3" /> Hedge leg only (real swap)
-          </button>
-        </div>
-        <p className="text-[10px] leading-relaxed text-dim">
-          Not atomic: Velocity (dUSDT) and pm-AMM (mUSDC) are separate programs with separate collateral, so AEGIS sends two
-          transactions in sequence from one wallet{w.mode === "burner" ? " (burner signs silently)" : " (two wallet prompts)"}. If leg 1 fails, leg 2 still hedges a paper position at the live mark.
-        </p>
-      </div>
-    </div>
-  );
+  return { s1, s2, busy, baseAmount, runBoth, runPerpOnly, runHedgeOnly, noWallet };
 }
 
-function StepRow({ n, title, sub, chip, chipCls, step }: { n: number; title: string; sub: string; chip: string; chipCls: string; step: Step }) {
-  const icon = {
-    idle: <CircleDashed className="h-4 w-4 text-dim" />,
-    running: <Loader2 className="h-4 w-4 animate-spin text-amber" />,
-    done: <CheckCircle2 className="h-4 w-4 text-emerald" />,
-    failed: <XCircle className="h-4 w-4 text-crimson" />,
-    skipped: <CircleDashed className="h-4 w-4 text-dim" />,
-  }[step.state];
-  return (
-    <div className={`rounded-lg border p-2.5 ${step.state === "done" ? "border-emerald/30 bg-emerald/[0.04]" : step.state === "failed" ? "border-crimson/30 bg-crimson/[0.04]" : "border-line bg-bg/50"}`}>
-      <div className="flex items-center gap-2">
-        {icon}
-        <span className="text-[12px] font-semibold">
-          Step {n}/2: {title}
-        </span>
-        <span className={`ml-auto rounded border px-1.5 py-px text-[9.5px] font-semibold tracking-wider ${chipCls}`}>{chip}</span>
-      </div>
-      <div className="mt-1 truncate pl-6 text-[11px] text-muted">{sub}</div>
-      {step.detail && <div className={`mt-1 pl-6 text-[11px] ${step.state === "failed" ? "text-crimson" : "text-ink/80"}`}>{step.detail}</div>}
-      {step.note && <div className="mt-1 pl-6 text-[10.5px] text-amber/90">{step.note}</div>}
-      {step.sigs.map((s) => (
-        <a key={s.sig} href={solscanTx(s.sig)} target="_blank" rel="noreferrer" className="num mt-1 flex items-center gap-1 pl-6 text-[10.5px] text-cyan hover:underline">
-          {short(s.sig, 6)} <ExternalLink className="h-3 w-3" />
-        </a>
-      ))}
-    </div>
-  );
-}
+export type HedgeExecution = ReturnType<typeof useHedgeExecution>;
