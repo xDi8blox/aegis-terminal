@@ -1,0 +1,139 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #06080b;
+  --panel: #0b0f14;
+  --panel-2: #0f141b;
+  --line: #1a222d;
+  --line-2: #243040;
+  --text: #e6edf3;
+  --muted: #7d8a99;
+  --dim: #4c5868;
+  --emerald: #10d79a;
+  --crimson: #ff4d5e;
+  --amber: #ffb020;
+  --cyan: #3cc8ff;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-panel-2: var(--panel-2);
+  --color-line: var(--line);
+  --color-line-2: var(--line-2);
+  --color-ink: var(--text);
+  --color-muted: var(--muted);
+  --color-dim: var(--dim);
+  --color-emerald: var(--emerald);
+  --color-crimson: var(--crimson);
+  --color-amber: var(--amber);
+  --color-cyan: var(--cyan);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--text);
+}
+
+body {
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings: "ss01", "cv11";
+}
+
+.num {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.panel {
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.panel-title {
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.grid-bg {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.018) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.018) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.scroll-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: var(--line-2);
+  border-radius: 6px;
+}
+
+input[type="range"].aegis-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--line-2);
+  outline: none;
+}
+input[type="range"].aegis-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--text);
+  border: 2px solid var(--bg);
+  box-shadow: 0 0 0 1px var(--line-2);
+  cursor: pointer;
+}
+input[type="range"].aegis-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--text);
+  border: 2px solid var(--bg);
+  cursor: pointer;
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+.live-dot {
+  animation: pulse-dot 1.6s ease-in-out infinite;
+}
+
+/* wallet-adapter-react-ui overrides: match terminal */
+.wallet-adapter-button {
+  height: 32px !important;
+  font-size: 12px !important;
+  font-family: var(--font-geist-sans) !important;
+  border-radius: 8px !important;
+  padding: 0 12px !important;
+  background: var(--panel-2) !important;
+  border: 1px solid var(--line-2) !important;
+}
+.wallet-adapter-button:not([disabled]):hover {
+  background: #16202b !important;
+}
+.wallet-adapter-modal-wrapper {
+  background: var(--panel-2) !important;
+  border: 1px solid var(--line-2);
+}
